@@ -4,16 +4,21 @@ import { api } from "../api";
 export default function Rules() {
   const [rows, setRows] = useState([]);
   const [events, setEvents] = useState([]);
-  const [key, setKey] = useState("reset_window_sec");
-  const [value, setValue] = useState("20");
+  const [policy, setPolicy] = useState(null);
+  const [sec, setSec] = useState("20");
+  const [note, setNote] = useState("");
+  const [lastDial, setLastDial] = useState(null);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
 
   const load = async () => {
     setErr("");
     try {
-      setRows(await api.settings());
-      setEvents(await api.events());
+      const [s, ev, pol] = await Promise.all([api.settings(), api.events(), api.policy()]);
+      setRows(s);
+      setEvents(ev);
+      setPolicy(pol);
+      setSec(String(pol.reset_window_sec));
     } catch (e) {
       setErr(String(e.message || e));
     }
@@ -23,33 +28,109 @@ export default function Rules() {
     load();
   }, []);
 
-  const save = async () => {
+  // 拨窗长：板规改写与在途窗扇出跟随同笔收束，回显每扇在途窗是否吃新秒
+  const dial = async () => {
     setErr("");
     setMsg("");
+    setLastDial(null);
     try {
-      await api.setSetting({ key, value });
-      setMsg("板规已写");
+      const out = await api.setSetting({ key: "reset_window_sec", value: sec, note });
+      setLastDial(out);
+      setMsg(`拨档已同笔收束：策略【${out.policy}】，扇出在途窗 ${out.affected?.length || 0} 扇`);
       await load();
     } catch (e) {
       setErr(String(e.message || e));
     }
   };
 
+  // 演示写保护：策略键受保护，写入必被 409 拒
+  const probeProtected = async () => {
+    setErr("");
+    setMsg("");
+    try {
+      await api.setSetting({ key: "window_policy", value: "现规秒" });
+    } catch (e) {
+      setErr(`写保护已生效：${e.message || e}`);
+    }
+  };
+
   return (
     <div className="page">
       <h1>板规</h1>
-      <p className="sub">默认超时、复位窗长、漏喂是否自动开立。旁读最近事件。</p>
+      <p className="sub">窗长策略动工前钉死，全局只贯彻一种；拨窗长与在途窗跟随同笔收束。</p>
+
+      {policy && (
+        <div className="panel">
+          <h3>钉死的在途窗长策略（只读）</h3>
+          <div className="row">
+            <span className="tag tripped">active_policy = {policy.active_policy}</span>
+            <span className="mono">现板规窗长 = {policy.reset_window_sec}s</span>
+          </div>
+          <p className="sub" style={{ marginTop: 8 }}>
+            {policy.口径}。写保护键：{policy.protected_keys.join("、")}（无运行时切换口）。
+          </p>
+          <div className="row">
+            <button className="ghost" onClick={probeProtected}>
+              试写 window_policy（应被 409 拒）
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="panel">
+        <h3>拨窗长（reset_window_sec）</h3>
         <div className="row">
-          <input value={key} onChange={(e) => setKey(e.target.value)} />
-          <input value={value} onChange={(e) => setValue(e.target.value)} />
-          <button onClick={save}>写入</button>
+          <input
+            type="number"
+            min="1"
+            max="3600"
+            value={sec}
+            onChange={(e) => setSec(e.target.value)}
+            style={{ width: 120 }}
+          />
+          <input placeholder="备注（可选）" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button onClick={dial}>拨档并同笔跟随</button>
           <button className="ghost" onClick={load}>
             刷新
           </button>
         </div>
         {err && <div className="err">{err}</div>}
         {msg && <div className="ok">{msg}</div>}
+
+        {lastDial && (
+          <table>
+            <thead>
+              <tr>
+                <th>在途窗</th>
+                <th>板</th>
+                <th>跟随版本</th>
+                <th>冻结秒</th>
+                <th>生效秒</th>
+                <th>是否吃新秒</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(lastDial.affected || []).map((a) => (
+                <tr key={a.window_id}>
+                  <td className="mono">#{a.window_id}</td>
+                  <td className="mono">{a.board_id}</td>
+                  <td className="mono">v{a.version}</td>
+                  <td className="mono">{a.frozen_sec}s</td>
+                  <td className="mono">{a.applied_sec}s</td>
+                  <td>{a.changed ? "跟随" : "不跟随（冻结）"}</td>
+                </tr>
+              ))}
+              {(!lastDial.affected || lastDial.affected.length === 0) && (
+                <tr>
+                  <td colSpan="6" className="sub">
+                    此刻无在途窗，拨档只改板规，下一扇开窗按新秒冻结。
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
+
         <table>
           <thead>
             <tr>
@@ -67,6 +148,7 @@ export default function Rules() {
           </tbody>
         </table>
       </div>
+
       <div className="panel">
         <h3>事件旁读</h3>
         <table>

@@ -35,5 +35,13 @@ export const api = {
   align: () => req("/对读"),
   settings: () => req("/板规"),
   setSetting: (body) => req("/板规", { method: "POST", body: JSON.stringify(body) }),
+  policy: () => req("/板规/策略"),
   events: () => req("/事件"),
+  windowDetail: (id) => req(`/复位窗/${id}`),
+  closeWindow: (id, body = {}) => req(`/复位窗/${id}/关窗`, { method: "POST", body: JSON.stringify(body) }),
+  failWindow: (id, body = {}) => req(`/复位窗/${id}/关窗失败`, { method: "POST", body: JSON.stringify(body) }),
+  traces: (windowId) => req(windowId ? `/跟随格?window_id=${windowId}` : "/跟随格"),
+  settlements: (windowId) => req(windowId ? `/关窗账?window_id=${windowId}` : "/关窗账"),
+  dials: () => req("/拨窗长流水"),
+  replayWindow: (id, policy) => req(`/复位窗/${id}/重放`, { method: "POST", body: JSON.stringify({ policy }) }),
 };

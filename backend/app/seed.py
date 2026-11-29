@@ -26,7 +26,17 @@ def seed_if_empty() -> None:
                 (bid, 1, now, "种子"),
             )
         conn.execute(
-            "INSERT INTO settings(key, value) VALUES (?, ?), (?, ?), (?, ?)",
-            ("default_timeout_sec", "8", "reset_window_sec", "20", "miss_auto_open", "1"),
+            "INSERT INTO settings(key, value) VALUES (?, ?), (?, ?), (?, ?), (?, ?) "
+            "ON CONFLICT(key) DO NOTHING",
+            (
+                "default_timeout_sec",
+                "8",
+                "reset_window_sec",
+                "20",
+                "miss_auto_open",
+                "1",
+                "window_policy",
+                "冻结秒（钉死·只读·不可运行时切换）",
+            ),
         )
-        emit(conn, "种子", "三块板已登记，节拍世代=1，闩态=开闩")
+        emit(conn, "种子", "三块板已登记，节拍世代=1，闩态=开闩；在途窗长策略钉死=冻结秒")

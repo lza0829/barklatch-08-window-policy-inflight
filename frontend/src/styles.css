@@ -137,6 +137,17 @@ button.danger {
   color: #fff7f2;
 }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.link {
+  background: none;
+  border: none;
+  color: var(--amber);
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+button.link:hover { color: var(--text); }
+td button + button { margin-left: 6px; }
 
 table {
   width: 100%;
